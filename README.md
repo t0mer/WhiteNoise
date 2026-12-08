@@ -1,5 +1,8 @@
 # ESP32-Quad-nRF24L01-Plus-Jammer-Multi-Band-2-4GHz-RF-Controller
 
+> ### ⚠️ Disclaimer
+> This project may be illegal to use and is provided for educational and research purposes only. Building or using it is entirely at your own risk. Nothing in this project is a recommendation to deploy it.
+
 This project allows an ESP32 board to control **four nRF24L01+ modules** for RF jamming (Bluetooth jammer, BLE jammer, WiFi jammer, RC jammer, ...) or channel sweeping across multiple 2.4GHz bands. Each module can be independently controlled and jam on its own channel. Modes are selectable via serial commands.
 
 A **1.3" SH1106 OLED (I²C)** mirrors the serial console: all status, help, mode-change, and module-init messages are shown as a scrolling on-device log, so the unit can be operated without a computer attached.
