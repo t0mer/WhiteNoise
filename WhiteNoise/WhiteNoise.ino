@@ -80,6 +80,22 @@ int lastButtonReading = HIGH;  // raw reading from the previous loop
 int buttonState = HIGH;        // debounced state (HIGH = released, LOW = pressed)
 unsigned long lastDebounceTime = 0;
 
+// === Mode Button ===
+// Second momentary push button, wired to the VP header pin (GPIO 36). Each
+// press cycles to the next operating mode. GPIO 36 is input-only and has NO
+// internal pull-up, so it REQUIRES an external ~10k ohm pull-up resistor from
+// the pin to 3.3V; the button then connects the pin to GND (idle HIGH, pressed
+// LOW), matching the start/stop button's logic. (VN / GPIO 39 is an equivalent
+// alternative if you'd rather use that header pin.)
+#define MODE_BUTTON_PIN 36
+int lastModeButtonReading = HIGH;
+int modeButtonState = HIGH;
+unsigned long lastModeDebounceTime = 0;
+
+// Order the mode button cycles through (matches the single-char serial modes).
+const char modeCycle[] = {'r', 'w', 'b', 'u', 'v', 'c', 'f'};
+const int numModes = sizeof(modeCycle) / sizeof(modeCycle[0]);
+
 // === RGB Status LED ===
 #define LED_RED_PIN      33    // red leg (via ~220-330 ohm resistor)
 #define LED_GREEN_PIN    5     // green leg (via ~220-330 ohm resistor)
@@ -96,6 +112,7 @@ bool jammersActive = false;    // Flag for running state
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(MODE_BUTTON_PIN, INPUT); // input-only pin: external pull-up required
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
   updateStatusLed();
@@ -138,6 +155,7 @@ void handleStatusLed() {
 void loop() {
   handleSerialInput();
   handleButton();
+  handleModeButton();
   handleStatusLed();
   if (jammersActive) runCurrentMode();
 }
@@ -164,6 +182,37 @@ void handleButton() {
 void toggleJammers() {
   if (jammersActive) stopJammers();
   else startJammers();
+}
+
+// Debounced, edge-triggered: a press advances to the next operating mode.
+// Works whether idle or active; while active the new mode takes effect on the
+// next loop since runCurrentMode() reads `mode` each pass.
+void handleModeButton() {
+  int reading = digitalRead(MODE_BUTTON_PIN);
+  if (reading != lastModeButtonReading) {
+    lastModeDebounceTime = millis();
+  }
+  if ((millis() - lastModeDebounceTime) > debounceDelay) {
+    if (reading != modeButtonState) {
+      modeButtonState = reading;
+      if (modeButtonState == LOW) { // transitioned to pressed
+        cycleMode();
+      }
+    }
+  }
+  lastModeButtonReading = reading;
+}
+
+void cycleMode() {
+  int idx = 0;
+  for (int i = 0; i < numModes; i++) {
+    if (modeCycle[i] == mode) { idx = i; break; }
+  }
+  mode = modeCycle[(idx + 1) % numModes];
+  logLine("Mode changed to: " + modeName(mode));
+  if (jammersActive) {
+    logLine("(Change will take effect immediately)");
+  }
 }
 
 void startJammers() {
@@ -383,6 +432,7 @@ void printModeHelp() {
   logLine("start  - Initialize and activate jammers");
   logLine("stop   - Deactivate jammers");
   logLine("help/? - Show this help");
+  logLine("\nMode button (VP/GPIO 36) cycles modes");
   logLine("\nAvailable modes (send single character):");
   logLine("r - Random Bluetooth hopping (odd/even)");
   logLine("w - WiFi channels");
