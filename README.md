@@ -37,6 +37,28 @@ Every peripheral and the ESP32 pin it uses. Detailed tables for each block follo
 
 ---
 
+## Parts Required
+
+Everything needed to build one unit. Quantities are per unit.
+
+| Qty | Part | Notes |
+|-----|------|-------|
+| 1   | ESP32 dev board (e.g. ESP32 DevKit v1, 30-pin) | Any ESP32 with the GPIOs used below exposed, incl. the VP (GPIO 36) header pin. |
+| 4   | nRF24L01+ module | 2.4 GHz radios. **PA+LNA version** (external SMA antenna) for maximum range; plain PCB-antenna version works at shorter range. 3.3V only. |
+| 1   | 1.3" OLED display, SH1106, I²C | 128×64, 4-pin (VCC/GND/SCL/SDA), address `0x3C` (some `0x3D`). |
+| 2   | Tactile push button (6×6 mm THT) | Start/stop and mode-select buttons. |
+| 1   | RGB LED, 5 mm, common cathode | Status LED. Common-anode works too — set `RGB_COMMON_ANODE` in firmware. |
+| 2   | Resistor, 220–330 Ω | Current limit for the red and green LED legs. |
+| 1   | Resistor, ~10 kΩ | Pull-up for the mode button on GPIO 36 (input-only, no internal pull-up). |
+| 4   | Capacitor, 10 µF electrolytic (16 V+) | One across VCC/GND per nRF24L01+ module, for power stability. |
+| 4   | Capacitor, 100 nF ceramic *(recommended)* | One in parallel with each 10 µF cap to filter RF current spikes. Optional. |
+| 1   | 3.3V power source | The ESP32's onboard 3.3V LDO may be marginal for 4 radios at max power — a dedicated 3.3V regulator is recommended, especially for PA+LNA modules. |
+| —   | Jumper wires / PCB, headers | A PCB design lives in [`hardware/`](hardware/); see [`hardware/BOM.csv`](hardware/BOM.csv) for the board-level bill of materials. |
+
+> ⚠️ All nRF24L01+ modules are **3.3V only** — never connect them to 5V.
+
+---
+
 ## Wiring
 
 ### nRF24L01+ Modules
