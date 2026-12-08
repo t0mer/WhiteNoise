@@ -2,7 +2,7 @@
 
 This project allows an ESP32 board to control **four nRF24L01+ modules** for RF jamming (Bluetooth jammer, BLE jammer, WiFi jammer, RC jammer, ...) or channel sweeping across multiple 2.4GHz bands. Each module can be independently controlled and jam on its own channel. Modes are selectable via serial commands.
 
-A **0.96" SSD1306 OLED (I²C)** mirrors the serial console: all status, help, mode-change, and module-init messages are shown as a scrolling on-device log, so the unit can be operated without a computer attached.
+A **1.3" SH1106 OLED (I²C)** mirrors the serial console: all status, help, mode-change, and module-init messages are shown as a scrolling on-device log, so the unit can be operated without a computer attached.
 
 Two **momentary push buttons** — one to toggle the jammers on and off, one to cycle through the operating modes — plus an **RGB status LED** that shows the running state at a glance, mean the unit can be fully operated from the front panel once flashed and wired.
 
@@ -29,7 +29,7 @@ Every peripheral and the ESP32 pin it uses. Detailed tables for each block follo
 |------------------------|-------------|----------------------------------------|------------------------------------|
 | nRF24L01+ #1 / #2      | HSPI        | SCK 14, MOSI 13, MISO 12; CE 26/27, CSN 15/25 | 3.3V only                |
 | nRF24L01+ #3 / #4      | VSPI        | SCK 18, MOSI 23, MISO 19; CE 4/16, CSN 2/17   | 3.3V only                |
-| OLED SSD1306 (0.96")   | I²C         | SDA 21, SCL 22                         | Address `0x3C` (or `0x3D`)         |
+| OLED SH1106 (1.3")     | I²C         | SDA 21, SCL 22                         | Address `0x3C` (or `0x3D`)         |
 | Start/stop button      | Digital in  | GPIO 32 ↔ GND                          | Internal pull-up                   |
 | Mode button            | Digital in  | GPIO 36 (VP) ↔ GND                     | Input-only: external 10kΩ pull-up to 3.3V |
 | RGB status LED         | Digital out | Red GPIO 33, Green GPIO 5              | Resistor per leg, blue unused      |
@@ -62,9 +62,11 @@ This guide shows how to connect **four nRF24L01+ modules** to an **ESP32**, usin
 | GPIO16   | CE             | -                | -                | -                | ✅ (Module 4)     |
 | GPIO17   | CSN            | -                | -                | -                | ✅ (Module 4)     |
 
-## 📟 OLED Display (0.96" SSD1306, I²C)
+## 📟 OLED Display (1.3" SH1106, I²C)
 
 The display connects over I²C using two pins that are free in the wiring above.
+1.3" OLED modules use the **SH1106** controller (132×64 RAM, 128×64 visible);
+the `Adafruit_SH110X` library handles the 2-column offset automatically.
 
 | OLED Pin | ESP32 Pin | Function   |
 |----------|-----------|------------|
@@ -170,7 +172,7 @@ Signal flow between the ESP32 and every peripheral. Pin numbers are GPIO numbers
      └── nRF24L01+ #4   CE 16   CSN 17
 
   I²C bus   SDA 21 / SCL 22
-     └── OLED SSD1306   address 0x3C (or 0x3D)
+     └── OLED SH1106    address 0x3C (or 0x3D)
 
   GPIO 32  ──●── Start/stop button ──── GND      (internal pull-up)
 
@@ -211,7 +213,7 @@ Modes can also be cycled with the physical **mode button** (GPIO 36 / VP).
 Install via the Arduino Library Manager:
 
 - **RF24** (nRF24L01+ radios)
-- **Adafruit SSD1306** (OLED driver)
+- **Adafruit SH110X** (1.3" SH1106 OLED driver)
 - **Adafruit GFX Library** (graphics primitives used by the OLED driver)
 
 ---
