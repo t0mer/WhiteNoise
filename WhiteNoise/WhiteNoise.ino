@@ -2,19 +2,21 @@
 #include <SPI.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <Adafruit_SH110X.h>
 #include "esp_bt.h"
 #include "esp_wifi.h"
 
-// === OLED Display (0.96" SSD1306, I2C) ===
+// === OLED Display (1.3" SH1106, I2C) ===
+// 1.3" modules use the SH1106 controller (132x64 RAM, 128x64 visible); the
+// Adafruit_SH110X library handles the 2-column offset automatically.
 #define OLED_WIDTH   128
 #define OLED_HEIGHT  64
-#define OLED_RESET   -1      // no reset pin on most 0.96" I2C modules
+#define OLED_RESET   -1      // no reset pin on most 1.3" I2C modules
 #define OLED_ADDR    0x3C    // common default; some modules use 0x3D
 #define OLED_SDA     21      // I2C data  (free pin on this wiring)
 #define OLED_SCL     22      // I2C clock (free pin on this wiring)
 
-Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
+Adafruit_SH1106G display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
 
 // Scrolling text log mirrored from the serial console.
 // 128x64 with the default 6x8 font = 21 columns x 8 rows.
@@ -80,6 +82,22 @@ int lastButtonReading = HIGH;  // raw reading from the previous loop
 int buttonState = HIGH;        // debounced state (HIGH = released, LOW = pressed)
 unsigned long lastDebounceTime = 0;
 
+// === Mode Button ===
+// Second momentary push button, wired to the VP header pin (GPIO 36). Each
+// press cycles to the next operating mode. GPIO 36 is input-only and has NO
+// internal pull-up, so it REQUIRES an external ~10k ohm pull-up resistor from
+// the pin to 3.3V; the button then connects the pin to GND (idle HIGH, pressed
+// LOW), matching the start/stop button's logic. (VN / GPIO 39 is an equivalent
+// alternative if you'd rather use that header pin.)
+#define MODE_BUTTON_PIN 36
+int lastModeButtonReading = HIGH;
+int modeButtonState = HIGH;
+unsigned long lastModeDebounceTime = 0;
+
+// Order the mode button cycles through (matches the single-char serial modes).
+const char modeCycle[] = {'r', 'w', 'b', 'u', 'v', 'c', 'f'};
+const int numModes = sizeof(modeCycle) / sizeof(modeCycle[0]);
+
 // === RGB Status LED ===
 #define LED_RED_PIN      33    // red leg (via ~220-330 ohm resistor)
 #define LED_GREEN_PIN    5     // green leg (via ~220-330 ohm resistor)
@@ -96,6 +114,7 @@ bool jammersActive = false;    // Flag for running state
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(MODE_BUTTON_PIN, INPUT); // input-only pin: external pull-up required
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
   updateStatusLed();
@@ -138,6 +157,7 @@ void handleStatusLed() {
 void loop() {
   handleSerialInput();
   handleButton();
+  handleModeButton();
   handleStatusLed();
   if (jammersActive) runCurrentMode();
 }
@@ -166,6 +186,37 @@ void toggleJammers() {
   else startJammers();
 }
 
+// Debounced, edge-triggered: a press advances to the next operating mode.
+// Works whether idle or active; while active the new mode takes effect on the
+// next loop since runCurrentMode() reads `mode` each pass.
+void handleModeButton() {
+  int reading = digitalRead(MODE_BUTTON_PIN);
+  if (reading != lastModeButtonReading) {
+    lastModeDebounceTime = millis();
+  }
+  if ((millis() - lastModeDebounceTime) > debounceDelay) {
+    if (reading != modeButtonState) {
+      modeButtonState = reading;
+      if (modeButtonState == LOW) { // transitioned to pressed
+        cycleMode();
+      }
+    }
+  }
+  lastModeButtonReading = reading;
+}
+
+void cycleMode() {
+  int idx = 0;
+  for (int i = 0; i < numModes; i++) {
+    if (modeCycle[i] == mode) { idx = i; break; }
+  }
+  mode = modeCycle[(idx + 1) % numModes];
+  logLine("Mode changed to: " + modeName(mode));
+  if (jammersActive) {
+    logLine("(Change will take effect immediately)");
+  }
+}
+
 void startJammers() {
   if (!jammersActive) {
     initializeJammers();
@@ -192,11 +243,11 @@ void stopJammers() {
 
 void initDisplay() {
   Wire.begin(OLED_SDA, OLED_SCL);
-  if (display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
+  if (display.begin(OLED_ADDR, true)) {
     displayReady = true;
     display.clearDisplay();
     display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
+    display.setTextColor(SH110X_WHITE);
     display.setTextWrap(false);
     display.display();
   } else {
@@ -383,6 +434,7 @@ void printModeHelp() {
   logLine("start  - Initialize and activate jammers");
   logLine("stop   - Deactivate jammers");
   logLine("help/? - Show this help");
+  logLine("\nMode button (VP/GPIO 36) cycles modes");
   logLine("\nAvailable modes (send single character):");
   logLine("r - Random Bluetooth hopping (odd/even)");
   logLine("w - WiFi channels");
