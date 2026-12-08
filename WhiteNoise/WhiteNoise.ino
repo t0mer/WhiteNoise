@@ -2,19 +2,21 @@
 #include <SPI.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <Adafruit_SH110X.h>
 #include "esp_bt.h"
 #include "esp_wifi.h"
 
-// === OLED Display (0.96" SSD1306, I2C) ===
+// === OLED Display (1.3" SH1106, I2C) ===
+// 1.3" modules use the SH1106 controller (132x64 RAM, 128x64 visible); the
+// Adafruit_SH110X library handles the 2-column offset automatically.
 #define OLED_WIDTH   128
 #define OLED_HEIGHT  64
-#define OLED_RESET   -1      // no reset pin on most 0.96" I2C modules
+#define OLED_RESET   -1      // no reset pin on most 1.3" I2C modules
 #define OLED_ADDR    0x3C    // common default; some modules use 0x3D
 #define OLED_SDA     21      // I2C data  (free pin on this wiring)
 #define OLED_SCL     22      // I2C clock (free pin on this wiring)
 
-Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
+Adafruit_SH1106G display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
 
 // Scrolling text log mirrored from the serial console.
 // 128x64 with the default 6x8 font = 21 columns x 8 rows.
@@ -241,11 +243,11 @@ void stopJammers() {
 
 void initDisplay() {
   Wire.begin(OLED_SDA, OLED_SCL);
-  if (display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
+  if (display.begin(OLED_ADDR, true)) {
     displayReady = true;
     display.clearDisplay();
     display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
+    display.setTextColor(SH110X_WHITE);
     display.setTextWrap(false);
     display.display();
   } else {
